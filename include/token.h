@@ -8,6 +8,7 @@ namespace mysh
         WORD, 
         PIPE, // |
         AMPERSAND, // &
+        LESS, // <
         GREAT, // > 
         DGREAT, // >>
         IO_NUMBER,

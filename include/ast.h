@@ -7,8 +7,9 @@ namespace mysh
 {
     enum class RedirectType
     {
-        Trucate,
-        Append
+        Read,    // <
+        Trucate, // >
+        Append   // >>
     };
 
     //eg. > out.txt or 2 >> out.txt.

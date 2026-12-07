@@ -100,7 +100,7 @@ namespace mysh
                 {
                     const char next{peek()};
                     if(isAtEnd() || next == ' ' || next == '\t' || next == '\r' || next == '\n' || 
-                       next == '|' || next == '&' || next == '>')
+                       next == '|' || next == '&' || next == '>' || next == '<')
                     {
                         break;
                     }
@@ -173,7 +173,7 @@ namespace mysh
                 }
             }
 
-            if(!hasQuotesOrEscapes && peek() == '>')
+            if(!hasQuotesOrEscapes && (peek() == '>' || peek() == '<'))
             {
                 const std::string_view lex{source.substr(start, current - start)};
                 bool allDigits{true};
@@ -227,6 +227,10 @@ namespace mysh
 
                     break;
                 }
+
+                case '<':
+                    addToken(TokenType::LESS);
+                    break;
 
                 default:
                     scanWord(c);
