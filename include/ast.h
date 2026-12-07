@@ -8,7 +8,7 @@ namespace mysh
     enum class RedirectType
     {
         Read,    // <
-        Trucate, // >
+        Truncate, // >
         Append   // >>
     };
 
@@ -16,7 +16,7 @@ namespace mysh
     struct Redirection
     {
         int fd{1};
-        RedirectType type{RedirectType::Trucate};
+        RedirectType type{RedirectType::Truncate};
         std::string target{};
     };  
     
@@ -28,7 +28,7 @@ namespace mysh
         std::vector<Redirection> redirections{};
     };
     
-    //Cmd1 | Cmd2 | ... 
+    //Cmd1 | Cmd2 | ... & (optional)
     struct Pipeline
     {
         std::vector<SimpleCommand> commands{};
