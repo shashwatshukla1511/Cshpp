@@ -4,5 +4,5 @@
 
 namespace mysh
 {
-    static void expandPipeline(Pipeline& pipeline);
+    void expandPipeline(Pipeline& pipeline);
 }

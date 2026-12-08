@@ -92,7 +92,7 @@ namespace mysh
         return result;
     }
 
-    static void expandPipeline(Pipeline& pipeline)
+    void expandPipeline(Pipeline& pipeline)
     {
         for(auto& cmd : pipeline.commands)
         {
