@@ -1,6 +1,7 @@
 #include "expander.h"
 #include "ast.h"
 #include <cstddef>
+#include <cstdlib>
 #include <string>
 #include <string_view>
 
@@ -92,18 +93,33 @@ namespace mysh
         return result;
     }
 
+    std::string expandWord(std::string_view raw)
+    {
+        if(raw == "~" || raw.starts_with("~/"))
+        {
+            if(const auto home{std::getenv("HOME")}; home != nullptr && home[0] != '\0')
+            {
+                std::string expanded{home};
+                expanded += stripQuotes(raw.substr(1));
+                return expanded;
+            }
+        }
+
+        return stripQuotes(raw);
+    }
+
     void expandPipeline(Pipeline& pipeline)
     {
         for(auto& cmd : pipeline.commands)
         {
             for(auto& arg : cmd.argv)
             {
-                arg = stripQuotes(arg);
+                arg = expandWord(arg);
             }
             
             for(auto& redir : cmd.redirections)
             {
-                redir.target = stripQuotes(redir.target);
+                redir.target = expandWord(redir.target);
             }
         }
     }
