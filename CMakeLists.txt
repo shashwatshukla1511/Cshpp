@@ -11,6 +11,7 @@ add_executable(${PROJECT_NAME}
     src/scanner.cpp
     src/parser.cpp
     src/expander.cpp
+    src/executor.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE include)

@@ -1,6 +1,7 @@
 #include "scanner.h"
 #include "parser.h"
 #include "expander.h"
+#include "executor.h"
 #include <iostream>
 #include <vector>
 #include <string>
@@ -26,9 +27,10 @@ int main()
 
         if(!parsed.ast)
             continue;
-        
+
         mysh::Pipeline& pipeline{*parsed.ast};
         mysh::expandPipeline(pipeline);
+
     }
 
     return 0;
