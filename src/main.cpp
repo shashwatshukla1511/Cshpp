@@ -8,6 +8,8 @@
 
 int main()
 {
+    mysh::Executor executor{};
+
     while(true)
     {
         std::cout << "$ " << std::flush;
@@ -30,7 +32,7 @@ int main()
 
         mysh::Pipeline& pipeline{*parsed.ast};
         mysh::expandPipeline(pipeline);
-
+        executor.execute(pipeline);
     }
 
     return 0;
