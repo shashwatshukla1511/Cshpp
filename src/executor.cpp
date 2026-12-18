@@ -1,5 +1,7 @@
 #include "executor.h"
 #include <array>
+#include <cerrno>
+#include <charconv>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
@@ -8,7 +10,9 @@
 #include <sstream>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <system_error>
 #include <unistd.h>
+#include <utility>
 
 namespace mysh
 {
@@ -93,13 +97,75 @@ namespace mysh
         return std::nullopt;
     }
 
+    bool Executor::isBuiltin(std::string_view cmd) const
+    {
+        return cmd == "exit";
+    }
+
+    int Executor::runBuiltin(const SimpleCommand& command, bool in_pipeline)
+    {
+        const auto& argv{command.argv};
+        const std::string_view cmd{argv.front()};
+        
+        if(cmd == "exit")
+        {
+            if(argv.size() > 2)
+            {
+                std::cerr << "exit: too many arguments\n";
+                return 1;
+            }
+
+            int code{last_status_};
+
+            if(argv.size() == 2)
+            {
+                const std::string_view arg{argv[1]};
+                long long parsed{};
+                auto [ptr, ec]{std::from_chars(arg.data(), arg.data() + arg.size(), parsed)};
+
+                if(arg.empty() || ec != std::errc{} || ptr != arg.data() + arg.size())
+                {
+                    std::cerr << "exit: " << arg << ": numeric argument required\n";
+                    code = 2;
+                }
+                
+                else
+                {
+                    code = static_cast<int>(static_cast<unsigned char>(parsed));
+                }
+            }
+
+            if(!in_pipeline)
+            {
+                should_exit_ = true;
+            }
+
+            return code;
+        }
+
+        return 1;
+    }
+
     void Executor::execute(const Pipeline& pipeline)
     {
         const std::vector<SimpleCommand>& commands{pipeline.commands};
-        std::size_t N{commands.size()};
+
+        if(commands.empty())
+        {
+            return;
+        }
+
+        const std::size_t N{commands.size()};
+
+        if(N == 1 && !commands[0].argv.empty() && isBuiltin(commands[0].argv.front()))
+        {
+            runSingleBuiltin(commands[0]);
+            return;
+        }
+
         std::vector<pid_t> pids{};
         pids.reserve(N);
-
+        
         int lastReadFds{-1};
 
         for(std::size_t i{}; i < N; ++i)
@@ -175,6 +241,15 @@ namespace mysh
                     _exit(0);
                 }
 
+                //builtin command case
+                if(isBuiltin(commands[i].argv.front()))
+                {
+                    const int status{runBuiltin(commands[i], true)};
+                    std::cout << std::flush;
+                    std::cerr << std::flush;
+                    _exit(status);
+                }
+
                 auto resolved{resolvePath(commands[i].argv.front())};
 
                 if(!resolved)
@@ -213,9 +288,45 @@ namespace mysh
             pids.push_back(current_pid);
         }
 
+        int last_wait_status{};
+        bool got_last_status{false};
+
         for(std::size_t i{}; i < pids.size(); ++i)
         {
-            waitpid(pids[i], nullptr, 0);
+            int status{};
+
+            if(waitpid(pids[i], &status, 0) > 0 && i + 1 == N)
+            {
+                last_wait_status = status;
+                got_last_status = true;
+            }
         }
+
+        if(got_last_status)
+        {
+            if(WIFEXITED(last_wait_status))
+            {
+                last_status_ = WEXITSTATUS(last_wait_status);
+            }
+            else if(WIFSIGNALED(last_wait_status))
+            {
+                last_status_ = 128 + WTERMSIG(last_wait_status);
+            }
+        }
+
+        else if(pids.size() < N)
+        {
+            last_status_ = 1;
+        }
+    }
+
+    bool Executor::shouldExit() const
+    {
+        return should_exit_;
+    }
+
+    int Executor::lastStatus() const
+    {
+        return last_status_;
     }
 }
