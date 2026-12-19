@@ -146,6 +146,95 @@ namespace mysh
         return 1;
     }
 
+    void Executor::runSingleBuiltin(const SimpleCommand& command)
+    {
+        std::vector<std::pair<int,int>> saved_fds{};
+        saved_fds.reserve(command.redirections.size());
+
+        auto has_saved_fd{[&](int fd) -> bool
+        {
+            for(const auto& [orig_fd, saved_fd] : saved_fds)
+            {
+                if(orig_fd == fd)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }};
+
+        bool save_ok{true};
+
+        for(const auto& redir : command.redirections)
+        {
+            if(has_saved_fd(redir.fd))
+            {
+                continue;
+            }
+
+            const int saved{dup(redir.fd)};
+
+            if(saved == -1)
+            {
+                //bad file descriptor 3>
+                if(errno == EBADF)
+                {
+                    saved_fds.emplace_back(redir.fd, -1);
+                    continue;
+                }
+
+                perror("dup");
+                save_ok = false;
+                break;
+            }
+
+            saved_fds.emplace_back(redir.fd, saved);
+        }
+
+        auto restore_fds{[&]() -> void
+        { 
+            std::cout << std::flush;
+            std::cerr << std::flush;
+
+            for(auto it{saved_fds.rbegin()}; it != saved_fds.rend(); ++it)
+            {
+                const auto [orig_fd, saved_fd]{*it};
+
+                if(saved_fd == -1)
+                {
+                    close(orig_fd);
+                }
+
+                else
+                {
+                    dup2(saved_fd, orig_fd);
+                    close(saved_fd);
+                }
+            }
+        }};
+
+        if(!save_ok)
+        {
+            restore_fds();
+            last_status_ = 1;
+            return;
+        }
+
+        std::cout << std::flush;
+        std::cerr << std::flush;
+
+        if(!applyRedirections(command.redirections))
+        {
+            restore_fds();
+            last_status_ = 1;
+            return;
+        }
+
+        last_status_ = runBuiltin(command, false);
+        restore_fds();
+    }
+
     void Executor::execute(const Pipeline& pipeline)
     {
         const std::vector<SimpleCommand>& commands{pipeline.commands};
@@ -308,6 +397,7 @@ namespace mysh
             {
                 last_status_ = WEXITSTATUS(last_wait_status);
             }
+            
             else if(WIFSIGNALED(last_wait_status))
             {
                 last_status_ = 128 + WTERMSIG(last_wait_status);
