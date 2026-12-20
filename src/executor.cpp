@@ -13,6 +13,8 @@
 #include <system_error>
 #include <unistd.h>
 #include <utility>
+#include <sys/stat.h>
+#include <cstring>
 
 namespace mysh
 {
@@ -59,10 +61,18 @@ namespace mysh
         {
             return std::nullopt;
         }
+        
+        auto isExecutableFile{[](const std::string& path) -> bool
+        {
+            struct stat st{};
+            return stat(path.c_str(), &st) == 0 && 
+                    S_ISREG(st.st_mode) && 
+                    access(path.c_str(), X_OK) == 0;
+        }};
 
         if(cmd.find('/') != std::string::npos)
         {
-            if(access(cmd.c_str(), X_OK) == 0)
+            if(isExecutableFile(cmd))
             {
                 return cmd;
             }
@@ -88,7 +98,8 @@ namespace mysh
             }
 
             std::string candidate{dir + "/" + cmd};
-            if(access(candidate.c_str(), X_OK) == 0)
+
+            if(isExecutableFile(candidate))
             {
                 return candidate;
             }
@@ -99,7 +110,7 @@ namespace mysh
 
     bool Executor::isBuiltin(std::string_view cmd) const
     {
-        return cmd == "exit";
+        return (cmd == "exit" || cmd == "type" || cmd == "echo" || cmd == "cd" || cmd == "pwd");
     }
 
     int Executor::runBuiltin(const SimpleCommand& command, bool in_pipeline)
@@ -141,6 +152,118 @@ namespace mysh
             }
 
             return code;
+        }
+
+        else if(cmd == "echo")
+        {
+            for(size_t i{1}; i < argv.size(); ++i)
+            {
+                if(i > 1)
+                    std::cout << " ";
+
+                std::cout << argv[i];
+            }
+
+            std::cout << '\n';
+            return 0;
+        }
+
+        else if(cmd == "type")
+        {
+            int status{};
+
+            for(size_t i{1}; i < argv.size(); ++i)
+            {
+                const std::string& target{argv[i]};
+
+                if(isBuiltin(target))
+                {
+                    std::cout << target << " is a shell builtin\n";
+                }
+
+                else if(auto resolved{resolvePath(target)}; resolved != std::nullopt)
+                {
+                    std::cout << target << " is " << *resolved << "\n";
+                }
+
+                else
+                {
+                    std::cout << target << ": not found\n";
+                    status = 1;
+                }
+            }
+
+            return status;
+        }
+
+        else if(cmd == "pwd")
+        {
+            std::vector<char> buf(1024);
+
+            while(getcwd(buf.data(), buf.size()) == nullptr)
+            {
+                if(errno == ERANGE)
+                {
+                    buf.resize(buf.size() * 2);
+                    continue;
+                }
+
+                perror("pwd");
+                return 1;
+            }
+
+            std::cout << buf.data() << '\n';
+            return 0;
+        }
+
+        else if(cmd == "cd")
+        {
+            if(argv.size() > 2)
+            {
+                std::cerr << "cd: too many arguments\n";
+                return 1;
+            }
+
+            std::string target{};
+
+            if(argv.size() == 1 || argv[1] == "~")
+            {
+                const char* home{std::getenv("HOME")};
+
+                if(!home || home[0] == '\0')
+                {
+                    std::cerr << "cd: HOME not set\n";
+                    return 1;
+                }
+
+                target = home;
+            }
+
+            else if(argv[1].starts_with("~/"))
+            {
+                const char* home{std::getenv("HOME")};
+
+                if(!home || home[0] == '\0')
+                {
+                    std::cerr << "cd: HOME not set\n";
+                    return 1;
+                }
+
+                target = std::string{home} + argv[1].substr(1);
+            }
+
+            else
+            {
+                target = argv[1];
+            }
+
+            if(chdir(target.c_str()) != 0)
+            {
+                std::cerr << "cd: " << target << ": " << std::strerror(errno) << '\n';
+                return 1;
+            }
+
+            return 0;
         }
 
         return 1;
@@ -397,7 +520,7 @@ namespace mysh
             {
                 last_status_ = WEXITSTATUS(last_wait_status);
             }
-            
+
             else if(WIFSIGNALED(last_wait_status))
             {
                 last_status_ = 128 + WTERMSIG(last_wait_status);
