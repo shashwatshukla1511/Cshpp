@@ -70,7 +70,7 @@ python3 tests/run_tests.py
 
 ## References
 
-* [Crafting Interpreters](https://craftinginterpreters.com/) by Robert Nystrom — AST design and recursive-descent parsing.
+* [Crafting Interpreters](https://craftinginterpreters.com/) by Robert Nystrom — AST design and top-down parser structure.
 * [EPITA 42sh — The Hitchhiker's Guide to the Shell](https://trove.assistants.epita.fr/docs/42sh/guide/prerequisites/) — shell architecture overview.
 * [BashGuide (Greg's Wiki)](https://mywiki.wooledge.org/BashGuide) — Bash syntax, quoting, and redirection semantics.
 * [Computer Systems: A Programmer's Perspective](https://csapp.cs.cmu.edu/) by Randal E. Bryant and David R. O'Hallaron — process control and Unix/POSIX APIs.
