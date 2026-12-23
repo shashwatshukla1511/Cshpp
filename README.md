@@ -67,3 +67,11 @@ python3 tests/run_tests.py
 * **Multi-FD non-standard redirection bug:** In `runSingleBuiltin()`, redirecting a closed lower FD alongside an open higher FD (e.g., `echo hi 3> a 4> b`) lets `dup(4)` reuse slot `3`, which `applyRedirections()` then overwrites before restore.
 * **Minor behavioral differences from bash:** `type` prints `<name>: not found` to `stdout` instead of `stderr`; `echo` does not support `-n` or `-e`; background jobs share the terminal's `stdout`/`stderr`, so output can interleave with the prompt.
 * **Intentionally excluded:** Interactive line editing (`readline`/`termios`), history, tab autocompletion, full job control (`jobs`, `fg`, `bg`, process groups, `tcsetpgrp`, `SIGINT`/`SIGTSTP`), control operators (`&&`, `||`, `;`), subshells, `2>&1` FD duplication, `cd -`, `~user`, and updating `PWD`/`OLDPWD`.
+
+## References
+
+* [Crafting Interpreters](https://craftinginterpreters.com/) by Robert Nystrom — AST design and recursive-descent parsing.
+* [EPITA 42sh — The Hitchhiker's Guide to the Shell](https://trove.assistants.epita.fr/docs/42sh/guide/prerequisites/) — shell architecture overview.
+* [BashGuide (Greg's Wiki)](https://mywiki.wooledge.org/BashGuide) — Bash syntax, quoting, and redirection semantics.
+* [Computer Systems: A Programmer's Perspective](https://csapp.cs.cmu.edu/) by Randal E. Bryant and David R. O'Hallaron — process control and Unix/POSIX APIs.
+* [The Linux Programming Interface](https://man7.org/tlpi/) by Michael Kerrisk — Linux/POSIX system programming APIs.
