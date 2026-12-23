@@ -40,12 +40,12 @@ int main()
         mysh::Pipeline& pipeline{*parsed.ast};
         mysh::expandPipeline(pipeline);
         executor.execute(pipeline);
-        
+
         if(executor.shouldExit())
         {
             break;
         }
     }
 
-    return 0;
+    return executor.lastStatus();
 }
