@@ -1,4 +1,4 @@
-# csh++
+# Csh++
 
 A minimal Unix shell written in C++20 using POSIX process, pipe, and file-descriptor APIs directly (no `system()`, `execvp()`, or external shell libraries).
 
