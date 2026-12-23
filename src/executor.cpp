@@ -369,7 +369,7 @@ namespace mysh
 
         const std::size_t N{commands.size()};
 
-        if(N == 1 && !commands[0].argv.empty() && isBuiltin(commands[0].argv.front()))
+        if(!pipeline.background && N == 1 && !commands[0].argv.empty() && isBuiltin(commands[0].argv.front()))
         {
             runSingleBuiltin(commands[0]);
             return;
@@ -443,6 +443,23 @@ namespace mysh
                     }
                 }
 
+                if(pipeline.background && i == 0)
+                {
+                    const int dev_null{open("/dev/null", O_RDONLY)};
+
+                    if(dev_null == 0)
+                    {
+                        perror("/dev/null");
+                        _exit(1);
+                    }
+
+                    if(dev_null != STDIN_FILENO)
+                    {
+                        dup2(dev_null, STDIN_FILENO);
+                        close(dev_null);
+                    }
+                }
+
                 if(!applyRedirections(commands[i].redirections))
                 {
                     _exit(1);
@@ -498,6 +515,22 @@ namespace mysh
             }
 
             pids.push_back(current_pid);
+        }
+
+        if(pipeline.background)
+        {
+            if(!pids.empty())
+            {
+                std::cout << "[bg] " << pids.back() << '\n';
+            }
+
+            if(pids.size() == N)
+                last_status_ = 0;
+
+            else
+                last_status_ = 1;
+            
+            return;
         }
 
         int last_wait_status{};

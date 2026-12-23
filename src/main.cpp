@@ -5,6 +5,7 @@
 #include <iostream>
 #include <vector>
 #include <string>
+#include <sys/wait.h>
 
 int main()
 {
@@ -12,6 +13,12 @@ int main()
 
     while(true)
     {
+        int status{};
+        while(waitpid(-1, &status, WNOHANG) > 0)
+        {
+
+        }
+        
         std::cout << "$ " << std::flush;
         std::string command;
 
