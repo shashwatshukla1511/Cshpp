@@ -37,12 +37,11 @@ Input Line -> Scanner -> Parser -> AST -> Expander -> Executor
 * `include/` and `src/` separate tokenization (`token.h`, `scanner.h`), recursive-descent parsing (`parser.h`, `ast.h`), expansion (`expander.h`, `expander.cpp`), and POSIX execution (`executor.h`, `executor.cpp`).
 * `src/main.cpp` drives the REPL loop, polls for finished background children before each prompt, and returns `executor.lastStatus()` on exit.
 
-## Design Decisions
+## Design Notes
 
-* **Parent FD save/restore for standalone builtins:** `cd` and `exit` have to mutate the shell process itself, so standalone builtins run in the parent. `runSingleBuiltin()` snapshots affected FDs with `dup()` and restores them with `dup2()` afterward—storing `-1` when an FD started closed (`EBADF`) so cleanup closes it instead of leaving redirected FDs leaked into the session. Inside pipelines or background commands, builtins fork into a child so they can't alter the parent shell.
-* **`getcwd()` loop over `$PWD`:** `pwd` asks the kernel directly for the current physical directory, doubling its buffer when `getcwd()` returns `ERANGE` instead of trusting environment state or assuming a fixed `PATH_MAX`.
-* **Checking `S_ISREG` before `execv()`:** `PATH` lookups check `stat()` + `S_ISREG` alongside `access(..., X_OK)` so executable directories aren't treated as commands. Missing commands exit `127`; failed `execv()` calls exit `126`; signal deaths map to `128 + signal`.
-* **`WNOHANG` polling instead of `SIGCHLD`:** Rather than handling async-signal-safety constraints and coalesced signals inside a `SIGCHLD` handler, the REPL drains exited children with `while (waitpid(-1, &status, WNOHANG) > 0)` right before printing each prompt.
+* Standalone builtins run in the parent shell so `cd` and `exit` can mutate shell state; `dup()`/`dup2()` save and restore redirected FDs (using `-1` for originally closed FDs so they don't leak). Builtins inside pipelines or `&` fork instead.
+* Background children are reaped by polling `waitpid(-1, &status, WNOHANG)` before each prompt rather than installing a `SIGCHLD` handler, avoiding async-signal-safety complexity in a minimal shell.
+
 
 ## Build & Run
 
